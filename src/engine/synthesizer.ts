@@ -138,6 +138,8 @@ function buildExtractiveAnswer(
   hits.forEach((hit, idx) => {
     const citationIndex = idx + 1;
     const sentences = splitSentences(hit.chunk.text);
+    const headingTerms = new Set(tokenize(hit.chunk.sectionHeading));
+    const headingOverlap = [...headingTerms].filter((term) => queryTermSet.has(term)).length;
 
     for (const sentence of sentences) {
       const dedupKey = normalizeForDedup(sentence);
@@ -166,12 +168,12 @@ function buildExtractiveAnswer(
           ? 0.1
           : 0;
 
-      // Combine sentence-level query overlap with chunk-level RRF rank signal
+      // The surrounding heading supplies context omitted by individual sentences.
       const score =
         coverage * 0.55 +
+        (queryTermSet.size > 0 ? headingOverlap / queryTermSet.size : 0) * 0.45 +
         hit.rrfScore * 20 +
-        hasQuantitativeSignal +
-        hasObligationSignal;
+        (overlap > 0 ? hasQuantitativeSignal + hasObligationSignal : 0);
 
       candidates.push({
         text: sentence,
@@ -274,6 +276,10 @@ export async function synthesizeAnswer(
     try {
       const { systemPrompt, userPrompt } = buildLlmPrompts(query, citations, hits);
       const llmAnswer = await provider.generate(userPrompt, systemPrompt, llmConfig);
+      const references = [...llmAnswer.matchAll(/\[(\d+)\]/g)];
+      if (references.length === 0 || references.some((match) => !citations[Number(match[1]) - 1])) {
+        throw new Error('The response did not supply valid source references.');
+      }
       const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
       return {

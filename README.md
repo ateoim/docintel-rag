@@ -2,7 +2,13 @@
 
 An offline-first **Document Intelligence & Hybrid RAG Workbench** built with React, TypeScript, and Vite. DocIntel combines Okapi BM25 lexical scoring, L2-normalized TF-IDF cosine similarity, and weighted Reciprocal Rank Fusion (RRF) with verifiable character-offset citation binding and an inspectable 3-pane editorial interface.
 
-![DocIntel 3-Pane Hybrid RAG Workbench](./docs/screenshot-desktop.png)
+[Live demo](https://ateoim.github.io/docintel-rag/) · [Engineering case study](docs/case-study.md)
+
+Open the preloaded APRA query, select citation [1], and inspect the highlighted source passage. Then run the vendor-liability preset and compare the retrieved evidence.
+
+![DocIntel 3-Pane Hybrid RAG Workbench](./docs/screenshot-workflow.webp)
+
+The included documents are illustrative fixtures. Uploaded documents are parsed in the browser. Enabling the optional model provider sends the question and retrieved passages to that provider.
 
 ## Architecture
 
@@ -61,7 +67,7 @@ pnpm run dev
 
 ```bash
 pnpm run typecheck   # Strict TypeScript check (tsc --noEmit)
-pnpm test            # Vitest unit test suite (19 tests across chunking, retrieval, synthesis, insights)
+pnpm test            # Vitest unit test suite for chunking, retrieval, synthesis, and insights
 pnpm run build       # Production static bundle (base: './' for GitHub Pages)
 ```
 

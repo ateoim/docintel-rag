@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LLM_CONFIG,
+  DEFAULT_CHUNKING_CONFIG,
   HybridIndex,
   SAMPLE_DOCUMENTS,
   chunkCorpus,
@@ -44,6 +45,17 @@ describe('synthesizer', () => {
     );
     expect(result.citations).toEqual([]);
     expect(result.answer).toContain('No matching passages');
+  });
+
+  it('leads with the incident deadline for the preloaded mixed-document query', async () => {
+    const query = 'What are the APRA CPS 234 incident and control weakness notification deadlines?';
+    const demoIndex = new HybridIndex(chunkCorpus(SAMPLE_DOCUMENTS, DEFAULT_CHUNKING_CONFIG));
+    const result = await synthesizeAnswer(query, demoIndex.search(query), DEFAULT_LLM_CONFIG);
+
+    const lead = result.answer.split('\n')[1];
+    expect(lead).toContain('72 hours');
+    expect(lead).toContain('APRA');
+    expect(result.answer).toContain('10 business days');
   });
 
   it('delegates to the injected LLMProvider when BYOK config is enabled', async () => {
@@ -104,4 +116,23 @@ describe('synthesizer', () => {
     expect(result.warning).toContain('Simulated 401 Unauthorized');
     expect(result.answer).toMatch(/\[1\]/);
   });
+
+  it.each(['An uncited answer.', 'A valid marker [1] and an invalid marker [99].'])(
+    'falls back when model output cannot be traced to the retrieved sources (%s)',
+    async (answer) => {
+      const query = 'What is the SLA uptime percentage?';
+      const hits = index.search(query, { topK: 3, hybridAlpha: 0.5 });
+      expect(hits.length).toBeGreaterThan(0);
+      const result = await synthesizeAnswer(
+        query,
+        hits,
+        { ...DEFAULT_LLM_CONFIG, enabled: true, apiKey: 'test-key' },
+        { generate: async () => answer }
+      );
+
+      expect(result.mode).toBe('extractive');
+      expect(result.warning).toContain('valid source references');
+      expect(result.answer).toMatch(/\[1\]/);
+    }
+  );
 });
